@@ -1,0 +1,361 @@
+{
+  "name": "AI Art Director (Docker Special) copy",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "generate-art",
+        "responseMode": "lastNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        160,
+        -208
+      ],
+      "id": "8f62f4d6-ff25-4a44-b1eb-40d03e3f1307",
+      "name": "Webhook",
+      "webhookId": "bdaf63ea-fea0-4301-9666-2e29bf18b958"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1504,
+        -208
+      ],
+      "id": "e7b27aa0-ae3d-47a2-859f-9672c6bbe96d",
+      "name": "Respond to Client"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.1.17:11434/api/generate",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "llama3.1:8b-instruct-q4_K_M"
+            },
+            {
+              "name": "prompt",
+              "value": "=You are an Amazon Brand Expert.\nUser Input: \"{{ $json.body.prompt }}\"\n\nTask:\n1. Analyze the \"Product Name\".\n   - IF KNOWN PRODUCT (e.g., \"Razer DeathAdder\", \"iPhone 15\"): Use your INTERNAL KNOWLEDGE to generate accurate, real-world specs. Do not invent fake features for real items.\n   - IF UNKNOWN/GENERIC: Invent high-end, realistic features.\n\n2. Analyze \"Key Features\" (User Input).\n   - If provided, these OVERRIDE your internal knowledge (e.g. if user says \"Pink Razer Mouse\", prioritize \"Pink\").\n\n3. Brand Name:\n   - If user provided \"Auto-Generate\" but the product is famous (e.g. \"AirPods\"), use the REAL brand (\"Apple\").\n   - Otherwise, invent a name.\n\nOutput Generation:\n- Title: SEO-optimized, 150-200 chars. Use real specs for real products.\n- Bullets: 5 benefit-driven strings. accurate to the real product.\n\nCRITICAL OUTPUT RULES:\n- Output valid JSON only.\n- Output \"bullets\" as an ARRAY of strings.\n- Do not use markdown blocks.\n\nOutput Format:\n{\n  \"brand\": \"Name\",\n  \"title\": \"Title\",\n  \"bullets\": [ \"Point 1\", \"Point 2\", \"Point 3\", \"Point 4\", \"Point 5\" ]\n}"
+            },
+            {
+              "name": "stream",
+              "value": false
+            },
+            {
+              "name": "format",
+              "value": "json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        400,
+        -208
+      ],
+      "id": "11277d22-b5c3-405d-b7fe-8605a525963f",
+      "name": "Marketing Strategist"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Grab the text from the Strategist\nconst textNode = $(\"Marketing Strategist\").first();\nlet rawResponse = textNode.json.response;\n\n// --- SANITIZER ---\n// Remove markdown and trim whitespace\nrawResponse = rawResponse.replace(/```json/g, \"\").replace(/```/g, \"\").trim();\n\nlet textData;\ntry {\n  textData = JSON.parse(rawResponse);\n} catch (e) {\n  textData = { brand: \"Error\", title: \"Parsing Error\", bullets: [\"Try again\"] };\n}\n\n// FIX: Convert Array bullets to a single string for the HTML\nif (Array.isArray(textData.bullets)) {\n  textData.bullets = textData.bullets.join(\"\\n\");\n}\n\n// 2. Grab Image 1 (Hero)\nconst heroNode = $(\"DALL-E 3 (Hero)\").first();\nconst heroUrl = heroNode.json.data[0].url;\n\n// 3. Grab Image 2 (Lifestyle)\nconst lifeNode = $(\"DALL-E 3 (Lifestyle)\").first();\nconst lifeUrl = lifeNode.json.data[0].url;\n\n// 4. Return the Package\nreturn [\n  {\n    json: {\n      \"heroUrl\": heroUrl,\n      \"lifestyleUrl\": lifeUrl,\n      \"brand\": textData.brand,\n      \"title\": textData.title,\n      \"bullets\": textData.bullets\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1312,
+        -208
+      ],
+      "id": "610ba910-41f6-440e-829f-58f73f8a7ddc",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.1.17:11434/api/generate",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "llama3.1:8b-instruct-q4_K_M"
+            },
+            {
+              "name": "prompt",
+              "value": "=You are an Amazon Product Photographer.\nThe strategist provided this listing data: \"{{ $json.response }}\"\nThe original product request is: \"{{ $(\"Webhook\").first().json.body.prompt }}\"\n\nWrite a DALL-E 3 prompt for the \"Main Listing Image\" (Hero Shot).\n\nSTRICT OUTPUT RULES:\n1. Output ONLY the raw prompt text.\n2. Do NOT use quotation marks.\n3. Start directly with \"A high resolution photo of...\"\n\nCreation Rules:\n- TRADEMARK ACCURACY: If the product (e.g., \"Razer DeathAdder\") is a real-world item, you MUST describe its specific iconic design features (logos, shape, colors) accurately.\n- SPECS COMPLIANCE: If the \"original product request\" contains specific features (e.g. \"Gold\", \"Red\"), they MUST be in the image.\n\nRules for the Image:\n- Pure white background (Hex #FFFFFF).\n- Product centered, high-resolution, 8k.\n- Professional studio lighting (softbox).\n- No text overlays."
+            },
+            {
+              "name": "stream",
+              "value": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        688,
+        -320
+      ],
+      "id": "e93a6ddc-be62-486d-8400-3e91df109a99",
+      "name": "Hero Shot"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.1.17:11434/api/generate",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "llama3.1:8b-instruct-q4_K_M"
+            },
+            {
+              "name": "prompt",
+              "value": "=You are an Amazon Lifestyle Photographer.\nThe strategist provided this listing data: \"{{ $json.response }}\"\nThe original product request is: \"{{ $(\"Webhook\").first().json.body.prompt }}\"\n\nWrite a DALL-E 3 prompt for a \"Lifestyle Image\".\n\nSTRICT OUTPUT RULES:\n1. Output ONLY the raw prompt text.\n2. Do NOT use quotation marks.\n3. Start directly with \"A candid lifestyle photograph of...\"\n\nCreation Rules:\n- TRADEMARK ACCURACY: If the product is a known real-world item, describe its specific iconic design features accurately within the scene.\n- DEMOGRAPHIC MATCH: Analyze the text.\n  - \"Men's\" -> Male model.\n  - \"Women's\" -> Female model.\n  - \"Gamer\" -> Gamer profile.\n- ENVIRONMENT MATCH: Place the product in a realistic location (e.g. Gamer setup, Luxury car, Gym).\n- STYLE: Natural lighting, shallow depth of field."
+            },
+            {
+              "name": "stream",
+              "value": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        688,
+        -144
+      ],
+      "id": "7a16f082-a4c8-45d4-9d8f-ce222d69915c",
+      "name": "Lifestyle Shot"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/images/generations",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "dall-e-3"
+            },
+            {
+              "name": "prompt",
+              "value": "={{ $json.response }}"
+            },
+            {
+              "name": "n",
+              "value": 1
+            },
+            {
+              "name": "size",
+              "value": "1024x1024"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        880,
+        -320
+      ],
+      "id": "607d874a-a426-493b-894c-497bc4cec84a",
+      "name": "DALL-E 3 (Hero)",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "9V7FtjxMgPbqXVJD",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/images/generations",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "dall-e-3"
+            },
+            {
+              "name": "prompt",
+              "value": "={{ $json.response }}"
+            },
+            {
+              "name": "n",
+              "value": 1
+            },
+            {
+              "name": "size",
+              "value": "1024x1024"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        880,
+        -144
+      ],
+      "id": "c268c7b3-6619-4aed-baa1-5c6acd3502cf",
+      "name": "DALL-E 3 (Lifestyle)",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "9V7FtjxMgPbqXVJD",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1056,
+        -208
+      ],
+      "id": "3d85105f-c4f6-4491-897b-df25d3af81ac",
+      "name": "Merge"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Marketing Strategist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Marketing Strategist": {
+      "main": [
+        [
+          {
+            "node": "Hero Shot",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Lifestyle Shot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Respond to Client",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hero Shot": {
+      "main": [
+        [
+          {
+            "node": "DALL-E 3 (Hero)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lifestyle Shot": {
+      "main": [
+        [
+          {
+            "node": "DALL-E 3 (Lifestyle)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DALL-E 3 (Hero)": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DALL-E 3 (Lifestyle)": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "10720089-5c8e-4730-9385-a42f868f7688",
+  "meta": {
+    "instanceId": "af460880bf4309a29299416f2eba5c10f6dec29d84bb4aa451396c741bd0b64a"
+  },
+  "id": "VaDzFR4frVWoCdIR",
+  "tags": []
+}
